@@ -126,6 +126,41 @@ def main():
         save(fig, out, "fig_split_shift")
         print(f"[split shift] median dAUC {S.delta.median():+.4f}, rho {rho:.3f}")
 
+    # (2b) identifiable patients only: where patient overlap actually acts
+    ORIG = os.path.normpath(os.path.join(HERE, "..", "..", "data"))
+    try:
+        ot, otr = pd.read_csv(os.path.join(ORIG, "test", "test.csv")), pd.read_csv(os.path.join(ORIG, "train", "train.csv"))
+        nt = pd.read_csv(os.path.join(PATIENT, "test", "test.csv"))
+        isu = lambda d: (d.patient_id.isna() | (d.patient_id.astype(str) == "Unknown")).values
+        ou, nu = isu(ot), isu(nt)
+        seen = ot.patient_id.astype(str).isin(set(otr.patient_id.dropna().astype(str)) - {"Unknown"}).values & ~ou
+        au = lambda y, p, m: roc_auc_score(y[m], p[m])
+        rows = []
+        for m in sorted(set(old) & set(new), key=lambda m: -new[m]["t"]["auc"]):
+            o, n = old[m], new[m]
+            rows.append(dict(key=m, Model=sh(m), old_seen=au(o["y"], o["p"], seen), old_unseen=au(o["y"], o["p"], ~seen & ~ou),
+                             old_known=au(o["y"], o["p"], ~ou), new_known_unseen=au(n["y"], n["p"], ~nu),
+                             old_unknown_pid=au(o["y"], o["p"], ou), new_unknown_pid=au(n["y"], n["p"], nu)))
+        K = pd.DataFrame(rows); K["leak_gain"] = K.old_known - K.new_known_unseen
+        K.round(4).to_csv(os.path.join(out, "known_patient_auc.csv"), index=False)
+        tex(pd.DataFrame({"Model": K.Model, "Orig: seen pt.": K.old_seen.map("{:.3f}".format),
+                          "Orig: unseen pt.": K.old_unseen.map("{:.3f}".format), "Orig: all known": K.old_known.map("{:.3f}".format),
+                          "Patient-disjoint": K.new_known_unseen.map("{:.3f}".format), "Inflation": K.leak_gain.map("{:+.3f}".format)}),
+            os.path.join(out, "table_known_patient.tex"),
+            f"AUC on images with an identifiable patient (n={int((~ou).sum())} original / {int((~nu).sum())} patient-disjoint test images).",
+            "tab:known_patient")
+        fig, ax = plt.subplots(figsize=(3.5, 2.6)); xs = np.arange(len(K))
+        for off, col, c, lab in ((-.27, "old_seen", "#c0392b", "Orig. split: patient seen in train"),
+                                 (0, "old_unseen", "#e67e22", "Orig. split: patient unseen"),
+                                 (.27, "new_known_unseen", "#2c3e50", "Patient-disjoint split")):
+            ax.bar(xs + off, K[col], .27, color=c, label=lab)
+        ax.set_ylim(.6, 1); ax.set_xticks(xs); ax.set_xticklabels(K.Model, rotation=60, ha="right", fontsize=5)
+        ax.set_ylabel("AUC (identifiable patients)"); ax.legend(fontsize=5.5, frameon=False, loc="lower left")
+        ax.spines[["top", "right"]].set_visible(False); save(fig, out, "fig_known_patient")
+        print(f"[known patients] median inflation {K.leak_gain.median():+.4f}")
+    except Exception as exc:  # noqa: BLE001
+        print("[known patients] skipped:", exc)
+
     # (3) seed stability of the Tier-1 models
     rows = []
     for m in TIER1:
