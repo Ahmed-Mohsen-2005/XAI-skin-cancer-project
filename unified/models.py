@@ -506,8 +506,10 @@ CLIP_SOURCES = {
 
 
 def hf_clip_to_timm(hf: Dict[str, torch.Tensor], depth: int) -> Dict[str, torch.Tensor]:
-    """HuggingFace CLIPVisionModel state dict -> timm VisionTransformer (CLIP variant)."""
-    p = "vision_model."
+    """HuggingFace CLIP(Vision)Model state dict -> timm VisionTransformer (CLIP variant)."""
+    cls = [k for k in hf if k.endswith("embeddings.class_embedding") and "text" not in k]
+    assert len(cls) == 1, f"cannot find the vision tower in the checkpoint ({len(hf)} keys)"
+    p = cls[0][: -len("embeddings.class_embedding")]          # usually "vision_model."
     sd = {"cls_token": hf[p + "embeddings.class_embedding"].view(1, 1, -1),
           "pos_embed": hf[p + "embeddings.position_embedding.weight"].unsqueeze(0),
           "patch_embed.proj.weight": hf[p + "embeddings.patch_embedding.weight"],
@@ -536,17 +538,20 @@ def fold_normalisation(w: torch.Tensor) -> Tuple[torch.Tensor, torch.Tensor]:
 
 
 def clip_vit_large(source: str, img_size: int = 224) -> nn.Module:
-    vit = timm.create_model("vit_large_patch14_clip_224.openai", pretrained=False,
+    vit = timm.create_model("vit_large_patch14_clip_quickgelu_224", pretrained=False,   # CLIP/MONET use QuickGELU
                             num_classes=0, global_pool="", img_size=img_size)
     old = vit.patch_embed.proj
     vit.patch_embed.proj = nn.Conv2d(3, old.out_channels, old.kernel_size, old.stride, bias=True)
     if os.environ.get("UNIFIED_NO_PRETRAINED") == "1":   # weights come from best.pt anyway
         return vit
-    from transformers import CLIPVisionModel
+    # Read the raw safetensors file: independent of the installed `transformers` version
+    # (transformers 5 renames CLIPVisionModel state-dict keys).
+    from huggingface_hub import hf_hub_download
+    from safetensors.torch import load_file
     err = None
     for repo in CLIP_SOURCES[source]:
         try:
-            hf = CLIPVisionModel.from_pretrained(repo).state_dict()
+            hf = load_file(hf_hub_download(repo, "model.safetensors"))
             break
         except Exception as exc:  # noqa: BLE001
             err = exc
