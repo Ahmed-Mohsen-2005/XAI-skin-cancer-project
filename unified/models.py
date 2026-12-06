@@ -492,17 +492,91 @@ class FusionModel(nn.Module):
 
 
 # ===========================================================================
+#  CLIP ViT-L/14 backbones loaded into timm (MONET = dermatology CLIP)
+# ===========================================================================
+IMAGENET_MEAN, IMAGENET_STD = (0.485, 0.456, 0.406), (0.229, 0.224, 0.225)
+CLIP_MEAN, CLIP_STD = (0.48145466, 0.4578275, 0.40821073), (0.26862954, 0.26130258, 0.27577711)
+CLIP_SOURCES = {
+    # MONET (Kim et al., Nature Medicine 2024): OpenAI CLIP ViT-L/14 further trained on
+    # 105,550 dermatology image-text pairs. Same architecture as the "clip" control, so
+    # MONET vs CLIP isolates the effect of dermatology-specific pretraining.
+    "monet": ("suinleelab/monet", "chanwkim/monet"),
+    "clip": ("openai/clip-vit-large-patch14",),
+}
+
+
+def hf_clip_to_timm(hf: Dict[str, torch.Tensor], depth: int) -> Dict[str, torch.Tensor]:
+    """HuggingFace CLIPVisionModel state dict -> timm VisionTransformer (CLIP variant)."""
+    p = "vision_model."
+    sd = {"cls_token": hf[p + "embeddings.class_embedding"].view(1, 1, -1),
+          "pos_embed": hf[p + "embeddings.position_embedding.weight"].unsqueeze(0),
+          "patch_embed.proj.weight": hf[p + "embeddings.patch_embedding.weight"],
+          "norm_pre.weight": hf[p + "pre_layrnorm.weight"], "norm_pre.bias": hf[p + "pre_layrnorm.bias"],
+          "norm.weight": hf[p + "post_layernorm.weight"], "norm.bias": hf[p + "post_layernorm.bias"]}
+    for i in range(depth):
+        q, t = f"{p}encoder.layers.{i}.", f"blocks.{i}."
+        for k in ("weight", "bias"):
+            sd[t + "norm1." + k] = hf[q + "layer_norm1." + k]
+            sd[t + "norm2." + k] = hf[q + "layer_norm2." + k]
+            sd[t + "attn.qkv." + k] = torch.cat([hf[q + f"self_attn.{n}_proj.{k}"] for n in "qkv"])
+            sd[t + "attn.proj." + k] = hf[q + "self_attn.out_proj." + k]
+            sd[t + "mlp.fc1." + k] = hf[q + "mlp.fc1." + k]
+            sd[t + "mlp.fc2." + k] = hf[q + "mlp.fc2." + k]
+    return sd
+
+
+def fold_normalisation(w: torch.Tensor) -> Tuple[torch.Tensor, torch.Tensor]:
+    """The pipeline feeds ImageNet-normalised images; CLIP expects CLIP-normalised ones.
+    The patch embedding is linear and unpadded, so the change of normalisation is
+    absorbed EXACTLY into its weight and a bias: no change to the data pipeline."""
+    mi, si = torch.tensor(IMAGENET_MEAN), torch.tensor(IMAGENET_STD)
+    mc, sc = torch.tensor(CLIP_MEAN), torch.tensor(CLIP_STD)
+    a, b = (si / sc).view(1, 3, 1, 1), ((mi - mc) / sc).view(1, 3, 1, 1)
+    return w * a, (w * b).sum((1, 2, 3))
+
+
+def clip_vit_large(source: str, img_size: int = 224) -> nn.Module:
+    vit = timm.create_model("vit_large_patch14_clip_224.openai", pretrained=False,
+                            num_classes=0, global_pool="", img_size=img_size)
+    old = vit.patch_embed.proj
+    vit.patch_embed.proj = nn.Conv2d(3, old.out_channels, old.kernel_size, old.stride, bias=True)
+    if os.environ.get("UNIFIED_NO_PRETRAINED") == "1":   # weights come from best.pt anyway
+        return vit
+    from transformers import CLIPVisionModel
+    err = None
+    for repo in CLIP_SOURCES[source]:
+        try:
+            hf = CLIPVisionModel.from_pretrained(repo).state_dict()
+            break
+        except Exception as exc:  # noqa: BLE001
+            err = exc
+    else:
+        raise RuntimeError(f"could not load {source} weights: {err}")
+    sd = hf_clip_to_timm(hf, len(vit.blocks))
+    sd["patch_embed.proj.weight"], sd["patch_embed.proj.bias"] = fold_normalisation(sd["patch_embed.proj.weight"])
+    vit.load_state_dict(sd, strict=True)
+    vit.weights_source = repo
+    return vit
+
+
+# ===========================================================================
 #  1. ViT Early Fusion  (ours)
 # ===========================================================================
 class ViTEarlyFusion(FusionModel):
     """Metadata is projected into token space and prepended before block 1, so
     every transformer layer is conditioned on clinical context."""
 
-    def __init__(self, meta_dim: int, img_size: int = 224, embed_dim: int = 768):
+    def __init__(self, meta_dim: int, img_size: int = 224, embed_dim: Optional[int] = None,
+                 backbone: str = "imagenet"):
         super().__init__()
-        self.vit = timm.create_model("vit_base_patch16_224", pretrained=True,
-                                     num_classes=0, global_pool="")
-        self.backbone_id = "vit_base_patch16_224"
+        if backbone == "imagenet":
+            self.vit = timm.create_model("vit_base_patch16_224", pretrained=True,
+                                         num_classes=0, global_pool="")
+            self.backbone_id = "vit_base_patch16_224"
+        else:                                   # "monet" | "clip": ViT-L/14
+            self.vit = clip_vit_large(backbone, img_size)
+            self.backbone_id = f"vit_large_patch14_clip ({getattr(self.vit, 'weights_source', backbone)})"
+        embed_dim = embed_dim or self.vit.num_features
         self.meta_proj = nn.Sequential(
             nn.Linear(meta_dim, 256), nn.LayerNorm(256), nn.GELU(), nn.Dropout(0.3),
             nn.Linear(256, embed_dim), nn.LayerNorm(embed_dim))
@@ -843,6 +917,10 @@ def build_model(model_name: str, meta_dim: int, img_size: int = 224) -> FusionMo
         return ViTEarlyFusion(meta_dim, img_size)
     if model_name == "hybrid_vit_mlp":
         return HybridViTMLP(meta_dim, img_size)
+    if model_name == "monet_early_fusion":
+        return ViTEarlyFusion(meta_dim, img_size, backbone="monet")
+    if model_name == "clip_early_fusion":
+        return ViTEarlyFusion(meta_dim, img_size, backbone="clip")
     if model_name == "convnext_bicross":
         return ConvNeXtBiCross(meta_dim, img_size)
     if model_name == "swinv2_tabtransformer":

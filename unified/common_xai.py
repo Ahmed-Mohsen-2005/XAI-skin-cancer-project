@@ -25,7 +25,7 @@ import xai as X
 warnings.filterwarnings("ignore")
 
 # Weights come from best.pt, so never fetch ImageNet/HF weights over the network.
-os.environ.setdefault("HF_HUB_OFFLINE", "1")
+os.environ.setdefault("UNIFIED_NO_PRETRAINED", "1"); os.environ.setdefault("HF_HUB_OFFLINE", "1")
 os.environ.setdefault("TRANSFORMERS_OFFLINE", "1")
 import timm  # noqa: E402
 _create = timm.create_model
@@ -80,12 +80,16 @@ def main():
     ap.add_argument("--data-root", required=True)
     ap.add_argument("--out", default="outputs/common_xai")
     ap.add_argument("--match", default=r".*__no_confirm", help="regex on run-folder name")
+    ap.add_argument("--cases", default="", help="existing cases.json (e.g. splits/xai_cases_patient.json)")
     ap.add_argument("--n-eval", type=int, default=32)
     ap.add_argument("--n-shap", type=int, default=12)
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
     runs = find_runs(a.runs, a.match)
-    gal, ev = pick_cases(runs, a.n_eval)
+    if a.cases:   # reuse the published case set so new models are explained on the SAME images
+        cj = json.load(open(a.cases)); gal, ev = cj["gallery"], np.asarray(cj["eval"])
+    else:
+        gal, ev = pick_cases(runs, a.n_eval)
     json.dump({"gallery": gal, "eval": ev.tolist()}, open(os.path.join(a.out, "cases.json"), "w"), indent=1)
     print("models:", len(runs), "gallery:", gal)
     dev = torch.device("cuda" if torch.cuda.is_available() else "cpu")

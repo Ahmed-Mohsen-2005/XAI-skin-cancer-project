@@ -26,12 +26,13 @@ SHORT = {"vit_early_fusion": "ViT-B Early Fusion", "hybrid_vit_mlp": "ViT-B Late
          "swinv2_gat": "SwinV2-S + GAT", "maxvit_crossattn": "MaxViT-T + CrossAttn",
          "effnetv2_crossattn": "EffNetV2-S + CrossAttn", "convnext_bilinear": "ConvNeXt-T + Bilinear",
          "swinv2_tabtransformer": "SwinV2-S + TabTransf.", "biovil_lcsa": "ViT-B + LCSA (BioViL-T*)",
-         "dinov2_crossattn": "DINOv2-S + CrossAttn", "unet_crossattn": "U-Net (scratch) + CrossAttn"}
+         "dinov2_crossattn": "DINOv2-S + CrossAttn", "unet_crossattn": "U-Net (scratch) + CrossAttn",
+         "monet_early_fusion": "MONET ViT-L Early Fusion", "clip_early_fusion": "CLIP ViT-L Early Fusion"}
 FAM_COL = {"Early/Late": "#1b9e77", "Cross-attention": "#d95f02", "Graph": "#7570b3",
            "Gated": "#e7298a", "Bilinear": "#66a61e", "Scratch": "#777777"}
 FAMILY = {"vit_early_fusion": "Early/Late", "hybrid_vit_mlp": "Early/Late", "gnn_maxvit": "Graph",
           "swinv2_gat": "Graph", "davit_gated": "Gated", "convnext_bilinear": "Bilinear",
-          "unet_crossattn": "Scratch"}
+          "unet_crossattn": "Scratch", "monet_early_fusion": "Early/Late", "clip_early_fusion": "Early/Late"}
 
 
 def save(fig, out, name):

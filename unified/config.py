@@ -176,6 +176,18 @@ MODEL_ZOO: Dict[str, Dict[str, Any]] = {
         origin="ours", novel_on_dataset=False,
         note="metadata projected into token space, prepended before block 1"),
 
+    "monet_early_fusion": dict(
+        display="MONET ViT-L/14 Early Fusion", family="Early fusion",
+        backbone="suinleelab/monet (CLIP ViT-L/14, dermatology)", micro_batch=8,
+        origin="adapted", novel_on_dataset=True,
+        note="vit_early_fusion head on a dermatology-pretrained CLIP ViT-L/14"),
+
+    "clip_early_fusion": dict(
+        display="CLIP ViT-L/14 Early Fusion", family="Early fusion",
+        backbone="openai/clip-vit-large-patch14", micro_batch=8,
+        origin="adapted", novel_on_dataset=True,
+        note="control for MONET: same architecture and objective, no dermatology data"),
+
     "hybrid_vit_mlp": dict(
         display="Hybrid ViT-MLP (Late Fusion)", family="Late fusion",
         backbone="vit_base_patch16_224", micro_batch=32,

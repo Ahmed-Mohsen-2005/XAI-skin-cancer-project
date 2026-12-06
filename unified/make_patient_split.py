@@ -53,8 +53,11 @@ for s in ("train", "val", "test"):
     for src, fn in zip(part._src, part.image_fixed):
         dst = os.path.join(out, fn)
         if not os.path.exists(dst):
-            try: os.link(os.path.join(a.src, src, "images", fn), dst)
-            except OSError: shutil.copy2(os.path.join(a.src, src, "images", fn), dst)
+            s_ = os.path.join(a.src, src, "images", fn)
+            try: os.link(s_, dst)                       # same drive: no extra space
+            except OSError:
+                try: os.symlink(os.path.abspath(s_), dst)   # Kaggle: read-only input on another fs
+                except OSError: shutil.copy2(s_, dst)
     part.drop(columns="_src").to_csv(os.path.join(a.dst, s, f"{s}.csv"), index=False)
     print(f"{s}: {len(part)} images ({len(part)/len(df):.1%}), {grp[assign == s][~unk[assign == s]].nunique()} known patients, "
           f"unknown-pid {unk[assign == s].mean():.3f}, melanoma rate {part['class'].mean():.3f}")

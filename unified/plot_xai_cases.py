@@ -43,14 +43,15 @@ for kind in cases:
     img = raw[kind].astype(float) / 255
     gt = "melanoma" if GT[kind] else "benign"
     # ---------- all 14 models, 2 rows of 7 per method
-    fig = plt.figure(figsize=(16, 15.5))
-    gs = fig.add_gridspec(len(METHODS) * 2 + 1, 8, hspace=.45, wspace=.06,
+    nc = -(-len(order) // 2)                       # models per row (7 for 14, 8 for 16)
+    fig = plt.figure(figsize=(16 * (nc + 1) / 8, 15.5))
+    gs = fig.add_gridspec(len(METHODS) * 2 + 1, nc + 1, hspace=.45, wspace=.06,
                           height_ratios=[1.15] + [1] * (len(METHODS) * 2))
-    ax0 = fig.add_subplot(gs[0, 3:5]); tile(ax0, img, None, kind)
+    ax0 = fig.add_subplot(gs[0, nc // 2: nc // 2 + 2]); tile(ax0, img, None, kind)
     ax0.set_title(f"{kind} — ground truth: {gt}", fontsize=13, pad=6)
     for mi, m in enumerate(METHODS):
         for i, k in enumerate(order):
-            r, c = 1 + mi * 2 + i // 7, 1 + i % 7
+            r, c = 1 + mi * 2 + i // nc, 1 + i % nc
             ax = fig.add_subplot(gs[r, c])
             key = f"{kind}|{m}"
             h = M[k][key].astype(float) if key in M[k].files else None
