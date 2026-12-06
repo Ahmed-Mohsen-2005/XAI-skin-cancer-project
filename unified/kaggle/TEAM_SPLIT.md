@@ -2,14 +2,16 @@
 
 كل واحد عنده run واحدة تقريباً **3–5 ساعات GPU**، والأربعة يشتغلوا **في نفس الوقت** كل واحد على الـ Kaggle account بتاعه.
 
-| الشخص | النوتبوك | الإعدادات | الوقت | الملف اللي يرجّعه |
-|---|---|---|---|---|
-| **أحمد** | (1) `02_external_validation_HAM10000.ipynb`  (2) `01_...` | (2): `GROUP="clip"`, `FEATURE_SETS=["image_only"]` | ~1 س + ~4 س | `results_external_ours.zip` + `results_clip_image_only.zip` |
-| **جنى** | `01_foundation_models_MONET_CLIP.ipynb` | `GROUP="monet"`, `FEATURE_SETS=["no_confirm"]` | ~4–5 س (فيها XAI) | `results_monet_no_confirm.zip` |
-| **ملك** | `01_foundation_models_MONET_CLIP.ipynb` | `GROUP="clip"`, `FEATURE_SETS=["no_confirm"]` | ~4–5 س (فيها XAI) | `results_clip_no_confirm.zip` |
-| **عبدالرحمن** | `01_foundation_models_MONET_CLIP.ipynb` | `GROUP="monet"`, `FEATURE_SETS=["image_only"]` | ~3–4 س | `results_monet_image_only.zip` |
+> **كل واحد له نوتبوك جاهزة متظبطة في `unified/kaggle/team/`** — اعملها Import وشغّلها على طول، من غير ما تعدّل أي حاجة.
 
-> مهم: محدش يغيّر أي حاجة غير السطرين `GROUP` و `FEATURE_SETS` (الـ epochs والـ protocol لازم يفضلوا زي الـ 13 موديل).
+| الشخص | النوتبوك الجاهزة (`kaggle/team/`) | بتعمل إيه | الوقت | الملف اللي يرجّعه |
+|---|---|---|---|---|
+| **أحمد** | (1) `Ahmed_external_validation_HAM10000.ipynb`  (2) `Ahmed_clip_image_only.ipynb` | (1) الـ 20 موديل بتوعنا على HAM (2) CLIP image-only | ~1 س + ~4 س | `results_external_ours.zip` + `results_clip_image_only.zip` |
+| **جنى** | `Jana_monet_no_confirm.ipynb` | MONET + metadata | ~4–5 س (فيها XAI) | `results_monet_no_confirm.zip` |
+| **ملك** | `Malak_clip_no_confirm.ipynb` | CLIP + metadata | ~4–5 س (فيها XAI) | `results_clip_no_confirm.zip` |
+| **عبدالرحمن** | `Abdelrahman_monet_image_only.ipynb` | MONET image-only | ~3–4 س | `results_monet_image_only.zip` |
+
+> مهم: محدش يعدّل أي حاجة في النوتبوك (الإعدادات متظبطة، والـ epochs والـ protocol لازم يفضلوا زي الـ 13 موديل).
 
 ---
 
@@ -18,12 +20,12 @@
 2. **الداتا**: الأسهل كل واحد يرفع `data.zip` بنفسه:
    kaggle.com → **Datasets → New Dataset** → ارفع `data.zip` (موجود في الـ repo بعد `git lfs pull`) → اسمه `isic-dicm-17k` → **Private** → Create.
    (أو أحمد يرفعه ويضيفكم كـ collaborators من Settings بتاع الداتاسيت.)
-3. **النوتبوك**: kaggle.com → **Code → New Notebook** → **File → Import Notebook** → اختار الـ `.ipynb` من `unified/kaggle/` في الـ repo.
+3. **النوتبوك**: kaggle.com → **Code → New Notebook** → **File → Import Notebook** → اختار النوتبوك بتاعتك من `unified/kaggle/team/` (نزّلها من GitHub: افتح الملف → زرار Download raw file).
 4. في البانل اللي على اليمين:
    * **Session options → Accelerator: `GPU T4 x2`**
    * **Internet: On**
    * **+ Add Input**: الداتاسيت بتاعتك `isic-dicm-17k` **و** ابحث عن `skin cancer mnist ham10000` (بتاعة **kmader**) وضيفها.
-5. عدّل سطري `GROUP` و `FEATURE_SETS` في أول code cell حسب الجدول.
+5. متعدّلش أي حاجة — الإعدادات جاهزة.
 6. فوق على اليمين: **Save Version → Save & Run All (Commit) → Save**.
    ده بيشتغل في الخلفية، تقدر تقفل اللابتوب. تابع من صفحة النوتبوك → **Versions/Logs**.
 7. لما يخلص (الـ version يبقى ✅): افتح الـ version → **Output** → نزّل `results_....zip` وابعته لأحمد (Drive/WhatsApp — حجمه صغير، أقل من ~100 MB).
@@ -38,16 +40,19 @@
 ---
 
 ## جنى — MONET مع الـ metadata (الـ run الأهم)
+النوتبوك: **`kaggle/team/Jana_monet_no_confirm.ipynb`**
 `GROUP = "monet"` · `FEATURE_SETS = ["no_confirm"]`
 بيدرّب MONET ViT-L Early Fusion بالـ metadata (15 epoch)، يختبره على HAM10000، ويعمل XAI على نفس الـ 37 صورة.
 ترجّع: `results_monet_no_confirm.zip`.
 
 ## ملك — CLIP مع الـ metadata (الـ control)
+النوتبوك: **`kaggle/team/Malak_clip_no_confirm.ipynb`**
 `GROUP = "clip"` · `FEATURE_SETS = ["no_confirm"]`
 نفس اللي بتعمله جنى بالظبط بس بـ CLIP العادي (مش متدرب على جلد) — عشان نثبت إن الفرق جاي من الـ skin pretraining.
 ترجّع: `results_clip_no_confirm.zip`.
 
 ## عبدالرحمن — MONET image-only (ablation)
+النوتبوك: **`kaggle/team/Abdelrahman_monet_image_only.ipynb`**
 `GROUP = "monet"` · `FEATURE_SETS = ["image_only"]`
 MONET من غير metadata — يقيس الـ metadata بتضيف قد إيه لموديل متدرب أصلاً على الجلد.
 ترجّع: `results_monet_image_only.zip`.
@@ -59,9 +64,9 @@ MONET من غير metadata — يقيس الـ metadata بتضيف قد إيه �
    * على جهازك (من فولدر `unified`): `python kaggle/pack_for_kaggle.py` → بيعمل
      `C:\Users\Ahmed Mohsen\kaggle_upload\xai_checkpoints_patient.zip` (3.6 GB).
    * ارفعه كـ Private dataset اسمه `xai-checkpoints-patient`.
-   * Import النوتبوك 02 → GPU T4 x2 + Internet On → Inputs: `isic-dicm-17k` + `kmader/skin-cancer-mnist-ham10000` + `xai-checkpoints-patient` → Save & Run All.
+   * Import `Ahmed_external_validation_HAM10000.ipynb` → GPU T4 x2 + Internet On → Inputs: `isic-dicm-17k` + `kmader/skin-cancer-mnist-ham10000` + `xai-checkpoints-patient` → Save & Run All.
    * يرجّع `results_external_ours.zip` (~1 ساعة).
-2. **CLIP image-only**: النوتبوك 01 بـ `GROUP="clip"`, `FEATURE_SETS=["image_only"]` → `results_clip_image_only.zip`.
+2. **CLIP image-only**: `Ahmed_clip_image_only.ipynb` → `results_clip_image_only.zip`.
 3. **التجميع** (بعد ما الـ 5 zips يوصلوا): فك كل zip جوه `unified/` (Extract here — بيحط الملفات في `outputs_revision/` و `outputs_external/` لوحده)، وبعدين من فولدر `unified`:
 
 ```powershell
